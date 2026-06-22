@@ -68,6 +68,33 @@ body {
   font-weight: 700;
 }
 
+.stat-item.timer-warning {
+  background: rgba(255, 152, 0, 0.3);
+  animation: timer-pulse 1s ease-in-out infinite;
+}
+
+.stat-item.timer-warning .stat-value {
+  color: #ff9800;
+}
+
+.stat-item.timer-danger {
+  background: rgba(244, 67, 54, 0.3);
+  animation: timer-pulse 0.5s ease-in-out infinite;
+}
+
+.stat-item.timer-danger .stat-value {
+  color: #f44336;
+}
+
+@keyframes timer-pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
 .game-main {
   display: grid;
   grid-template-columns: 1fr 1.2fr;

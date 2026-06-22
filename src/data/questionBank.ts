@@ -15,6 +15,7 @@ export interface Question {
   name: string;
   difficulty: number;
   maxSteps: number;
+  timeLimit: number;
   paperSize: number;
   foldLines: FoldLine[];
   correctModelId: string;
@@ -28,6 +29,7 @@ export const questionBank: Question[] = [
     name: '简单对折',
     difficulty: 1,
     maxSteps: 3,
+    timeLimit: 60,
     paperSize: 200,
     foldLines: [
       {
@@ -51,6 +53,7 @@ export const questionBank: Question[] = [
     name: '三角形基础',
     difficulty: 1,
     maxSteps: 3,
+    timeLimit: 60,
     paperSize: 200,
     foldLines: [
       {
@@ -74,6 +77,7 @@ export const questionBank: Question[] = [
     name: '双折三角形',
     difficulty: 2,
     maxSteps: 4,
+    timeLimit: 90,
     paperSize: 200,
     foldLines: [
       {
@@ -108,6 +112,7 @@ export const questionBank: Question[] = [
     name: '四角向心折',
     difficulty: 2,
     maxSteps: 5,
+    timeLimit: 90,
     paperSize: 200,
     foldLines: [
       {
@@ -164,6 +169,7 @@ export const questionBank: Question[] = [
     name: '千纸鹤基础形',
     difficulty: 3,
     maxSteps: 6,
+    timeLimit: 120,
     paperSize: 200,
     foldLines: [
       {

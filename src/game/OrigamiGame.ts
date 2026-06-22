@@ -11,6 +11,8 @@ export interface GameState {
   stepsUsed: number;
   selectedModelId: string | null;
   gameStatus: 'idle' | 'playing' | 'won' | 'lost';
+  timeRemaining: number;
+  totalTime: number;
 }
 
 export class OrigamiGame {
@@ -24,6 +26,7 @@ export class OrigamiGame {
   private foldStateManager: FoldStateManager | null = null;
   private modelViewers: Model3DViewer[] = [];
   private shuffledOptions: string[] = [];
+  private timerInterval: number | null = null;
 
   private modelsContainer: HTMLElement | null = null;
   private submitBtn: HTMLButtonElement | null = null;
@@ -39,7 +42,9 @@ export class OrigamiGame {
       level: 1,
       stepsUsed: 0,
       selectedModelId: null,
-      gameStatus: 'idle'
+      gameStatus: 'idle',
+      timeRemaining: 0,
+      totalTime: 0
     };
     this.seed = generateSeed();
     this.rng = new SeededRandom(this.seed);
@@ -66,6 +71,10 @@ export class OrigamiGame {
             <span class="stat-item">
               <span class="stat-label">步数</span>
               <span class="stat-value" id="steps-display">0/0</span>
+            </span>
+            <span class="stat-item" id="timer-item">
+              <span class="stat-label">⏱️ 时间</span>
+              <span class="stat-value" id="timer-display">--</span>
             </span>
           </div>
         </div>
@@ -129,6 +138,8 @@ export class OrigamiGame {
     this.state.stepsUsed = 0;
     this.state.selectedModelId = null;
     this.state.gameStatus = 'playing';
+    this.state.timeRemaining = question.timeLimit;
+    this.state.totalTime = question.timeLimit;
 
     this.updateUI();
     this.setupOrigamiSVG(question);
@@ -136,9 +147,68 @@ export class OrigamiGame {
     this.setupModelOptions(question);
     this.hideMessage();
     this.updateSubmitState();
+    this.startTimer();
 
     if (this.nextBtn) {
       this.nextBtn.style.display = 'none';
+    }
+  }
+
+  private startTimer(): void {
+    this.stopTimer();
+    this.updateTimerDisplay();
+    this.timerInterval = window.setInterval(() => {
+      if (this.state.gameStatus !== 'playing') {
+        this.stopTimer();
+        return;
+      }
+      this.state.timeRemaining--;
+      this.updateTimerDisplay();
+      if (this.state.timeRemaining <= 0) {
+        this.handleTimeUp();
+      }
+    }, 1000);
+  }
+
+  private stopTimer(): void {
+    if (this.timerInterval !== null) {
+      clearInterval(this.timerInterval);
+      this.timerInterval = null;
+    }
+  }
+
+  private updateTimerDisplay(): void {
+    const timerDisplay = this.container.querySelector('#timer-display');
+    const timerItem = this.container.querySelector('#timer-item');
+    if (!timerDisplay || !timerItem) return;
+
+    const minutes = Math.floor(this.state.timeRemaining / 60);
+    const seconds = this.state.timeRemaining % 60;
+    timerDisplay.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+    timerItem.classList.remove('timer-warning', 'timer-danger');
+    if (this.state.totalTime > 0) {
+      const ratio = this.state.timeRemaining / this.state.totalTime;
+      if (ratio <= 0.2) {
+        timerItem.classList.add('timer-danger');
+      } else if (ratio <= 0.5) {
+        timerItem.classList.add('timer-warning');
+      }
+    }
+  }
+
+  private handleTimeUp(): void {
+    this.stopTimer();
+    this.state.gameStatus = 'lost';
+    this.showMessage('⏰ 时间到！挑战失败，正确答案已高亮', 'error');
+    this.highlightCorrectAnswer();
+
+    if (this.nextBtn) {
+      this.nextBtn.style.display = 'inline-block';
+    }
+
+    if (this.submitBtn) {
+      this.submitBtn.disabled = true;
     }
   }
 
@@ -271,12 +341,16 @@ export class OrigamiGame {
     const isCorrect = this.state.selectedModelId === this.state.currentQuestion.correctModelId;
 
     if (isCorrect) {
+      this.stopTimer();
       const stepsBonus = Math.max(0, this.state.currentQuestion.maxSteps - this.state.stepsUsed) * 10;
+      const timeBonus = Math.max(0, this.state.timeRemaining) * 5;
       const baseScore = this.state.currentQuestion.difficulty * 100;
-      this.state.score += baseScore + stepsBonus;
+      const totalScore = baseScore + stepsBonus + timeBonus;
+      this.state.score += totalScore;
       this.state.gameStatus = 'won';
-      this.showMessage(`🎉 答对了！获得 ${baseScore + stepsBonus} 分`, 'success');
+      this.showMessage(`🎉 答对了！基础${baseScore} + 步数${stepsBonus} + 时间${timeBonus} = 共${totalScore}分`, 'success');
     } else {
+      this.stopTimer();
       this.state.gameStatus = 'lost';
       this.showMessage('😅 答错了，再试试吧！正确答案已高亮', 'error');
       this.highlightCorrectAnswer();
@@ -311,6 +385,10 @@ export class OrigamiGame {
     this.state.stepsUsed = 0;
     this.state.gameStatus = 'playing';
     this.state.selectedModelId = null;
+    if (this.state.currentQuestion) {
+      this.state.timeRemaining = this.state.currentQuestion.timeLimit;
+      this.state.totalTime = this.state.currentQuestion.timeLimit;
+    }
 
     this.modelViewers.forEach(viewer => viewer.setSelected(false));
     this.container.querySelectorAll('.model-card').forEach(card => {
@@ -324,6 +402,8 @@ export class OrigamiGame {
 
     this.hideMessage();
     this.updateStepsDisplay();
+    this.updateTimerDisplay();
+    this.startTimer();
   }
 
   private showHint(): void {
@@ -376,6 +456,7 @@ export class OrigamiGame {
     this.updateScoreDisplay();
     this.updateStepsDisplay();
     this.updateQuestionInfo();
+    this.updateTimerDisplay();
   }
 
   private updateLevelDisplay(): void {
@@ -432,6 +513,7 @@ export class OrigamiGame {
   }
 
   destroy(): void {
+    this.stopTimer();
     this.origamiSVG?.destroy();
     this.modelViewers.forEach(viewer => viewer.destroy());
     this.container.innerHTML = '';
